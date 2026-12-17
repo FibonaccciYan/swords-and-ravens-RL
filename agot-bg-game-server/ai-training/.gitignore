@@ -1,0 +1,8 @@
+checkpoints/
+replays/
+__pycache__/
+*.pyc
+*.pt
+*.pth
+*.tmp
+*.log

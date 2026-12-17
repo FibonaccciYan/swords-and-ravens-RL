@@ -1,0 +1,2811 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>维斯特洛复盘工作室 · AGoT Interactive Replay Studio</title>
+  <style>
+    :root {
+      --bg: #0a0e14;
+      --bg-panel: #111722;
+      --bg-card: #171f2e;
+      --bg-card-hover: #1e283b;
+      --bg-elevated: #202a3d;
+      --border: #273247;
+      --border-strong: #3a4966;
+      --text: #e6edf7;
+      --text-muted: #8b9bb4;
+      --text-dim: #62728c;
+      --gold: #d4a84f;
+      --gold-bright: #f0c96d;
+      --gold-soft: rgba(212, 168, 79, 0.16);
+      --red: #e05252;
+      --green: #34c77b;
+      --blue: #4ea1ff;
+      --purple: #a77dff;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      --radius: 10px;
+      --radius-sm: 6px;
+    }
+
+    * {
+      box-sizing: border-box;
+      scrollbar-width: thin;
+      scrollbar-color: #36455f #101621;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #101621; }
+    ::-webkit-scrollbar-thumb { background: #314058; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #465a7b; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+      overflow: hidden;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Top Header */
+    .topbar {
+      height: 48px;
+      min-height: 48px;
+      background: linear-gradient(90deg, #0e141f 0%, #151d2b 55%, #0e141f 100%);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      gap: 12px;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      font-size: 15px;
+      color: var(--gold-bright);
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      color: var(--text-muted);
+      font-weight: 500;
+      font-size: 12px;
+      border-left: 1px solid var(--border);
+      padding-left: 10px;
+    }
+
+    .topbar-match-title {
+      flex: 1;
+      text-align: center;
+      color: var(--text);
+      font-weight: 600;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .kbd-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    .kbd-hint kbd {
+      background: #1e283b;
+      border: 1px solid var(--border-strong);
+      border-radius: 3px;
+      padding: 0 4px;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 10px;
+      color: var(--gold-bright);
+    }
+
+    /* Main 3-column workspace */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 300px minmax(420px, 1fr) 440px;
+      overflow: hidden;
+    }
+
+    @media (max-width: 1380px) {
+      .workspace {
+        grid-template-columns: 265px minmax(360px, 1fr) 390px;
+      }
+      .kbd-hint { display: none; }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .panel-left {
+      border-right: 1px solid var(--border);
+    }
+
+    .panel-center {
+      background: #070a0f;
+      position: relative;
+    }
+
+    .panel-right {
+      border-left: 1px solid var(--border);
+    }
+
+    /* Buttons & Inputs */
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.14s ease;
+      user-select: none;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-elevated);
+      border-color: var(--gold);
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #b8872c 0%, #d4a84f 100%);
+      color: #111;
+      border-color: #e6c16d;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #c99635 0%, #f0c96d 100%);
+      border-color: #fff2c4;
+    }
+
+    .btn-sm {
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    .btn-active {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+      color: var(--gold-bright);
+    }
+
+    /* Left Column: Match Selector */
+    .left-controls {
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .search-input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--gold);
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .chip {
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .chip:hover { border-color: var(--border-strong); color: var(--text); }
+    .chip.active {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+      color: var(--gold-bright);
+    }
+
+    .match-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .match-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 9px 10px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .match-card:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-strong);
+    }
+
+    .match-card.active {
+      background: linear-gradient(135deg, rgba(212, 168, 79, 0.14) 0%, rgba(23, 31, 46, 0.96) 100%);
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px rgba(212, 168, 79, 0.3);
+    }
+
+    .mc-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .mc-badges {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .badge-rl { background: rgba(78, 161, 255, 0.16); color: #7cc0ff; border: 1px solid rgba(78, 161, 255, 0.35); }
+    .badge-archive { background: rgba(167, 125, 255, 0.16); color: #c4abff; border: 1px solid rgba(167, 125, 255, 0.35); }
+    .badge-live { background: rgba(52, 199, 123, 0.18); color: #5ce49b; border: 1px solid rgba(52, 199, 123, 0.4); }
+    .badge-pcount { background: rgba(255, 255, 255, 0.08); color: var(--text); border: 1px solid var(--border-strong); }
+    .badge-win { background: rgba(212, 168, 79, 0.16); color: var(--gold-bright); border: 1px solid rgba(212, 168, 79, 0.4); }
+
+    .mc-title {
+      font-weight: 700;
+      font-size: 12.5px;
+      color: var(--text);
+      line-height: 1.3;
+      word-break: break-word;
+    }
+
+    .mc-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .mc-seats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .seat-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      max-width: 128px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .house-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    /* Center Column: Map + Playback */
+    .map-toolbar {
+      height: 40px;
+      min-height: 40px;
+      background: #0e131d;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      gap: 8px;
+    }
+
+    .map-toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-pill {
+      background: var(--gold-soft);
+      border: 1px solid rgba(212, 168, 79, 0.45);
+      color: var(--gold-bright);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .map-viewport {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background: radial-gradient(circle at center, #111826 0%, #06090e 100%);
+      padding: 10px;
+    }
+
+    .map-scaler {
+      position: relative;
+      flex-shrink: 0;
+      margin: auto;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.8);
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid #2b3549;
+    }
+
+    .map-stage {
+      position: relative;
+      transform-origin: top left;
+      user-select: none;
+    }
+
+    .map-bg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .map-svg-under, .map-svg-over {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .map-svg-under { z-index: 2; }
+    .map-dom-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .map-svg-over {
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .region-poly {
+      fill: transparent;
+      stroke: transparent;
+      transition: fill-opacity 0.12s ease, stroke 0.12s ease;
+      cursor: pointer;
+    }
+
+    .region-poly:hover {
+      fill: rgba(255, 255, 255, 0.14);
+      stroke: rgba(240, 201, 109, 0.65);
+      stroke-width: 1.5;
+    }
+
+    .region-poly.blocked {
+      fill: #05070b;
+      fill-opacity: 0.62;
+      cursor: default;
+    }
+    .region-poly.blocked:hover {
+      fill: #05070b;
+      stroke: none;
+    }
+
+    .region-poly.hl-active {
+      animation: regionPulse 1.5s ease-in-out infinite alternate;
+    }
+
+    @keyframes regionPulse {
+      from { fill-opacity: 0.28; stroke-width: 2; }
+      to   { fill-opacity: 0.52; stroke-width: 3.5; }
+    }
+
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -38; }
+    }
+
+    .march-arrow-flow {
+      stroke-dasharray: 12 7;
+      animation: dashFlow 0.85s linear infinite;
+    }
+
+    .map-units-container {
+      position: absolute;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 1px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .map-unit-icon {
+      width: 30px;
+      height: 30px;
+      background-size: contain;
+      background-position: center;
+      background-repeat: no-repeat;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+      flex-shrink: 0;
+    }
+
+    .map-unit-icon.compact {
+      width: 24px;
+      height: 24px;
+    }
+
+    .map-unit-icon.wounded {
+      opacity: 0.78;
+      filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.95)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+    }
+
+    .map-garrison-icon {
+      width: 27px;
+      height: 31px;
+      background-size: contain;
+      background-position: center;
+      background-repeat: no-repeat;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 11px;
+      color: #fff;
+      text-shadow: 0 1px 3px #000;
+      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
+      flex-shrink: 0;
+    }
+
+    .map-order-container {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .map-order-icon {
+      width: 40px;
+      height: 40px;
+      background-size: contain;
+      background-position: center;
+      background-repeat: no-repeat;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+    }
+
+    .map-order-icon.sea-border {
+      border-radius: 50%;
+      border: 3px solid #fff;
+    }
+
+    .map-order-icon.restricted {
+      opacity: 0.52;
+    }
+
+    .map-power-token {
+      position: absolute;
+      width: 23px;
+      height: 32px;
+      transform: translate(-50%, -50%);
+      background-size: contain;
+      background-position: center;
+      background-repeat: no-repeat;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85));
+      pointer-events: none;
+    }
+
+    .map-loyalty-token {
+      width: 24px;
+      height: 34px;
+      background-size: contain;
+      background-position: center;
+      background-repeat: no-repeat;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 11px;
+      text-shadow: 0 1px 2px #000;
+    }
+
+    .map-name-badge {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: rgba(10, 14, 20, 0.78);
+      color: #f0e6d2;
+      border: 1px solid rgba(212, 168, 79, 0.45);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+      pointer-events: none;
+      text-shadow: 0 1px 2px #000;
+    }
+
+    /* Region Hover Tooltip */
+    .map-tooltip {
+      position: fixed;
+      z-index: 90;
+      pointer-events: none;
+      background: rgba(13, 18, 28, 0.96);
+      border: 1px solid var(--gold);
+      border-radius: 8px;
+      padding: 9px 11px;
+      min-width: 195px;
+      max-width: 280px;
+      box-shadow: var(--shadow);
+      display: none;
+      backdrop-filter: blur(6px);
+    }
+
+    .tt-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px;
+      margin-bottom: 6px;
+    }
+
+    .tt-title { font-weight: 700; font-size: 13px; color: var(--gold-bright); }
+    .tt-sub { font-size: 11px; color: var(--text-muted); }
+    .tt-row { font-size: 11.5px; color: var(--text); margin: 3px 0; display: flex; justify-content: space-between; gap: 8px; }
+    .tt-lbl { color: var(--text-muted); }
+
+    /* Playback Control Bar */
+    .playback-bar {
+      background: #0e141f;
+      border-top: 1px solid var(--border);
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      z-index: 10;
+    }
+
+    .pb-scrubber-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pb-range {
+      flex: 1;
+      accent-color: var(--gold);
+      cursor: pointer;
+      height: 5px;
+    }
+
+    .pb-counter {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      min-width: 105px;
+      text-align: right;
+    }
+
+    .pb-controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pb-buttons {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .speed-group {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .round-jumps {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      flex-wrap: wrap;
+    }
+
+    .round-pill {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .round-pill:hover { border-color: var(--gold); color: var(--text); }
+    .round-pill.active {
+      background: var(--gold);
+      border-color: var(--gold-bright);
+      color: #111;
+    }
+
+    /* Right Column: Analytics, Combat, Scoreboard, Logs & Chat */
+    .right-top-scroll {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+      max-height: 60%;
+      overflow-y: auto;
+    }
+
+    .section-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 9px 10px;
+    }
+
+    .section-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .event-banner {
+      background: linear-gradient(135deg, rgba(212, 168, 79, 0.14), rgba(17, 23, 34, 0.96));
+      border: 1px solid rgba(212, 168, 79, 0.45);
+      border-radius: var(--radius);
+      padding: 9px 11px;
+    }
+
+    .event-banner-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--gold);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .event-banner-text {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.4;
+    }
+
+    /* Combat Duel Card */
+    .combat-card {
+      margin-top: 8px;
+      background: rgba(9, 13, 20, 0.85);
+      border: 1px solid #593535;
+      border-radius: 8px;
+      padding: 9px;
+    }
+
+    .combat-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .combat-side {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .combat-side.winner {
+      border-color: var(--gold);
+      background: rgba(212, 168, 79, 0.09);
+    }
+
+    .combat-side-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 800;
+      font-size: 12.5px;
+    }
+
+    .combat-total {
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--gold-bright);
+    }
+
+    .combat-vs {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      color: var(--red);
+      font-size: 12px;
+      gap: 4px;
+    }
+
+    .combat-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .combat-card-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 5px;
+      margin-top: 2px;
+    }
+
+    .combat-card-thumb {
+      width: 24px;
+      height: 38px;
+      border-radius: 3px;
+      background-size: cover;
+      background-position: center;
+      flex-shrink: 0;
+    }
+
+    /* RL Win-Probability Chart */
+    .eval-bar {
+      height: 12px;
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      border: 1px solid var(--border-strong);
+      margin-bottom: 6px;
+      background: #0d1118;
+    }
+
+    .eval-seg {
+      height: 100%;
+      transition: width 0.2s ease;
+    }
+
+    .eval-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 11px;
+    }
+
+    .eval-svg-wrap {
+      width: 100%;
+      height: 110px;
+      background: #0c1018;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      cursor: crosshair;
+    }
+
+    /* Scoreboard & Tracks */
+    .score-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+
+    .score-table th {
+      text-align: left;
+      color: var(--text-dim);
+      font-weight: 600;
+      padding: 3px 4px;
+      border-bottom: 1px solid var(--border);
+      font-size: 10.5px;
+    }
+
+    .score-table td {
+      padding: 4px;
+      border-bottom: 1px solid rgba(39, 50, 71, 0.5);
+      vertical-align: middle;
+    }
+
+    .house-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 700;
+    }
+
+    .vp-badge {
+      font-weight: 800;
+      color: var(--gold-bright);
+    }
+
+    .tracks-box {
+      margin-top: 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .track-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+    }
+
+    .track-lbl {
+      width: 72px;
+      color: var(--text-muted);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .track-order {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .track-node {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    .track-node.first {
+      border-color: var(--gold);
+      background: var(--gold-soft);
+      color: var(--gold-bright);
+    }
+
+    .wildling-meter {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .wildling-bar-bg {
+      flex: 1;
+      height: 8px;
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .wildling-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #5c7cfa, #f59e0b, #ef4444);
+      transition: width 0.2s ease;
+    }
+
+    .house-cards-drawer {
+      margin-top: 7px;
+      border-top: 1px solid var(--border);
+      padding-top: 7px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .house-cards-drawer.open { display: flex; }
+
+    .hc-house-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .hc-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .hc-chip {
+      font-size: 10px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+    }
+
+    .hc-chip.used {
+      opacity: 0.38;
+      text-decoration: line-through;
+      background: rgba(0, 0, 0, 0.3);
+      border-style: dashed;
+    }
+
+    /* Right Bottom Tabs: Logs & Chat */
+    .right-bottom-tabs {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tabs-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: #0e141e;
+      padding: 0 8px;
+    }
+
+    .tab-btn-group {
+      display: flex;
+      gap: 2px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      color: var(--gold-bright);
+      border-bottom-color: var(--gold);
+    }
+
+    .tab-btn.hidden { display: none; }
+
+    .tab-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 6px 8px;
+    }
+
+    .log-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      padding: 5px 7px;
+      border-radius: 6px;
+      border-left: 3px solid transparent;
+      cursor: pointer;
+      transition: background 0.1s ease;
+      font-size: 11.5px;
+      line-height: 1.38;
+    }
+
+    .log-row:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .log-row.active {
+      background: rgba(212, 168, 79, 0.15);
+      border-left-color: var(--gold-bright);
+    }
+
+    .log-rtag {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 1px 5px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .log-row.combat .log-rtag {
+      background: rgba(224, 82, 82, 0.2);
+      color: #ff9494;
+    }
+
+    .chat-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      background: #0d121c;
+    }
+
+    .chat-msg {
+      padding: 7px 9px;
+      border-radius: 7px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      margin-bottom: 6px;
+    }
+
+    .chat-msg-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+      font-size: 11px;
+    }
+
+    .chat-room-pill {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+    }
+
+    .chat-room-pill.private {
+      background: rgba(167, 125, 255, 0.16);
+      color: #c8b2ff;
+    }
+
+    .chat-text {
+      font-size: 12px;
+      color: var(--text);
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Record Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      width: 420px;
+      max-width: 92vw;
+      background: var(--bg-panel);
+      border: 1px solid var(--gold);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .form-select, .form-number {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      padding: 7px 9px;
+      border-radius: 6px;
+      font-size: 12.5px;
+    }
+
+    .empty-state {
+      color: var(--text-muted);
+      text-align: center;
+      padding: 28px 14px;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 10, 15, 0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 30;
+      color: var(--gold-bright);
+      font-weight: 700;
+    }
+
+    .loading-overlay.open { display: flex; }
+
+    .spinner {
+      width: 30px;
+      height: 30px;
+      border: 3px solid rgba(212, 168, 79, 0.25);
+      border-top-color: var(--gold-bright);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <span>⚔️ 维斯特洛复盘工作室</span>
+      <span class="brand-sub">AGoT Replay Studio</span>
+    </div>
+    <div id="topbarTitle" class="topbar-match-title">正在加载对局列表...</div>
+    <div class="topbar-actions">
+      <span class="kbd-hint">
+        <kbd>Space</kbd> 播放/暂停 &nbsp;
+        <kbd>←</kbd><kbd>→</kbd> 单步 &nbsp;
+        <kbd>↑</kbd><kbd>↓</kbd> 回合
+      </span>
+      <button id="btnRefreshMatches" class="btn btn-sm" title="重新扫描对局">🔄 刷新列表</button>
+      <button id="btnOpenRecordModal" class="btn btn-primary btn-sm">🎬 录制新 RL 对局</button>
+    </div>
+  </header>
+
+  <!-- Main 3 Columns -->
+  <main class="workspace">
+    <!-- Left Column: Match Selector -->
+    <aside class="panel panel-left">
+      <div class="left-controls">
+        <input id="matchSearch" class="search-input" type="text" placeholder="搜索战报名称、家族、控制者..." />
+        <div id="filterChips" class="chip-row">
+          <button class="chip active" data-filter="all">全部</button>
+          <button class="chip" data-filter="rl">🤖 RL 实训</button>
+          <button class="chip" data-filter="archive">💬 历史战报</button>
+          <button class="chip" data-filter="3p">3人局</button>
+          <button class="chip" data-filter="6p">6人局</button>
+        </div>
+      </div>
+      <div id="matchList" class="match-list">
+        <div class="empty-state">正在扫描对局存档...</div>
+      </div>
+    </aside>
+
+    <!-- Center Column: Interactive Map + Playback -->
+    <section class="panel panel-center">
+      <div class="map-toolbar">
+        <div class="map-toolbar-group">
+          <span id="roundStepPill" class="status-pill">Round - · Step -/-</span>
+          <button id="btnToggleTerritory" class="btn btn-sm" title="按家族控制权着色领土">🗺️ 领土着色</button>
+          <button id="btnToggleOrders" class="btn btn-sm btn-active" title="显示/隐藏指令标记">🎯 指令</button>
+          <button id="btnToggleNames" class="btn btn-sm" title="显示关键地名标签">🏷️ 地名</button>
+        </div>
+        <div class="map-toolbar-group">
+          <button id="btnZoomFit" class="btn btn-sm btn-active">适应屏幕</button>
+          <button id="btnZoom100" class="btn btn-sm">100%</button>
+          <button id="btnZoomOut" class="btn btn-sm">－</button>
+          <button id="btnZoomIn" class="btn btn-sm">＋</button>
+          <span id="zoomLabel" style="font-size:11px; color:var(--text-muted); min-width:38px; text-align:right;">100%</span>
+        </div>
+      </div>
+
+      <div id="mapViewport" class="map-viewport">
+        <div id="mapLoadingOverlay" class="loading-overlay">
+          <div class="spinner"></div>
+          <div id="mapLoadingText">正在重建官方推演快照...</div>
+        </div>
+
+        <div id="mapScaler" class="map-scaler" style="width:741px; height:1378px; display:none;">
+          <div id="mapStage" class="map-stage" style="width:741px; height:1378px;">
+            <img id="mapBgImg" class="map-bg" src="/images/westeros.jpg" alt="Westeros Map" />
+            <svg id="mapSvgUnder" class="map-svg-under" viewBox="0 0 741 1378"></svg>
+            <div id="mapDomLayer" class="map-dom-layer"></div>
+            <svg id="mapSvgOver" class="map-svg-over" viewBox="0 0 741 1378">
+              <defs id="arrowDefs"></defs>
+              <g id="arrowLayer"></g>
+            </svg>
+          </div>
+        </div>
+        <div id="mapEmptyState" class="empty-state">请从左侧选择一场对局开始复盘</div>
+      </div>
+
+      <div class="playback-bar">
+        <div class="pb-scrubber-row">
+          <input id="timelineSlider" class="pb-range" type="range" min="0" max="0" value="0" disabled />
+          <div id="frameCounter" class="pb-counter">0 / 0</div>
+        </div>
+        <div class="pb-controls-row">
+          <div class="pb-buttons">
+            <button id="btnFirst" class="btn btn-sm" title="跳到开局">⏮</button>
+            <button id="btnPrevRound" class="btn btn-sm" title="上一回合 (↑)">⏪ 上一回合</button>
+            <button id="btnPrevStep" class="btn btn-sm" title="上一步 (←)">◀</button>
+            <button id="btnPlayPause" class="btn btn-primary btn-sm" title="播放/暂停 (Space)">▶ 播放</button>
+            <button id="btnNextStep" class="btn btn-sm" title="下一步 (→)">▶</button>
+            <button id="btnNextRound" class="btn btn-sm" title="下一回合 (↓)">⏩ 下一回合</button>
+            <button id="btnLast" class="btn btn-sm" title="跳到终局">⏭</button>
+          </div>
+          <div class="speed-group" id="speedGroup">
+            <button class="btn btn-sm" data-speed="0.5">0.5x</button>
+            <button class="btn btn-sm btn-active" data-speed="1">1x</button>
+            <button class="btn btn-sm" data-speed="2">2x</button>
+            <button class="btn btn-sm" data-speed="4">4x</button>
+          </div>
+          <div id="roundJumps" class="round-jumps"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Event Banner, RL Value Chart, Scoreboard, Logs & Chat -->
+    <aside class="panel panel-right">
+      <div class="right-top-scroll">
+        <!-- Event Banner + Combat Duel -->
+        <div id="eventBanner" class="event-banner">
+          <div class="event-banner-meta">
+            <span id="eventTypeTag">等待选择对局</span>
+            <span id="eventRoundTag">-</span>
+          </div>
+          <div id="eventSummaryText" class="event-banner-text">选择任意历史战报或 RL 实训对局以加载推演面板。</div>
+          <div id="combatDuelContainer"></div>
+        </div>
+
+        <!-- RL Win-Probability Curve -->
+        <div id="rlValueCard" class="section-card" style="display:none;">
+          <div class="section-title">
+            <span>📈 RL 胜率/价值预测曲线</span>
+            <span id="rlValueReadout" style="font-size:10.5px; color:var(--text-muted); font-weight:600;"></span>
+          </div>
+          <div id="evalBar" class="eval-bar"></div>
+          <div id="evalLegend" class="eval-legend"></div>
+          <div id="evalSvgWrap" class="eval-svg-wrap" title="点击曲线跳转对应时刻">
+            <svg id="evalChartSvg" width="100%" height="100%" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+
+        <!-- Scoreboard & Influence Tracks -->
+        <div id="scoreboardCard" class="section-card">
+          <div class="section-title">
+            <span>🏰 家族战况与影响力轨道</span>
+            <button id="btnToggleCards" class="btn btn-sm">🃏 手牌</button>
+          </div>
+          <table class="score-table">
+            <thead>
+              <tr>
+                <th>家族</th>
+                <th>城堡</th>
+                <th>陆地</th>
+                <th>补给</th>
+                <th>权力</th>
+              </tr>
+            </thead>
+            <tbody id="scoreTableBody"></tbody>
+          </table>
+
+          <div id="tracksBox" class="tracks-box"></div>
+          <div id="houseCardsDrawer" class="house-cards-drawer"></div>
+        </div>
+      </div>
+
+      <!-- Logs / Chat Tabs -->
+      <div class="right-bottom-tabs">
+        <div class="tabs-header">
+          <div class="tab-btn-group">
+            <button id="tabBtnLogs" class="tab-btn active" data-tab="logs">📜 事件日志 (<span id="logsCount">0</span>)</button>
+            <button id="tabBtnChat" class="tab-btn hidden" data-tab="chat">💬 外交聊天 (<span id="chatCount">0</span>)</button>
+          </div>
+          <div id="logFilterBox" style="display:flex; gap:4px;">
+            <button class="chip active" data-logfilter="all">全部</button>
+            <button class="chip" data-logfilter="combat">战事</button>
+            <button class="chip" data-logfilter="turn">回合/王座</button>
+          </div>
+        </div>
+
+        <div id="tabPanelLogs" class="tab-body">
+          <div class="empty-state">暂无事件日志</div>
+        </div>
+
+        <div id="tabPanelChat" class="tab-body" style="display:none; padding:0;">
+          <div id="chatRoomFilters" class="chat-filters"></div>
+          <div id="chatMsgList" style="padding:8px;"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<!-- Region Hover Tooltip -->
+<div id="mapTooltip" class="map-tooltip"></div>
+
+<!-- Record New RL Match Modal -->
+<div id="recordModal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="modal-title">
+      <span>🎬 录制新 RL 实训对局</span>
+      <button id="btnCloseRecordModal" class="btn btn-sm">✕</button>
+    </div>
+    <div class="form-field">
+      <label for="recMode">对阵模式</label>
+      <select id="recMode" class="form-select">
+        <option value="vs_heuristic">RL vs 2×启发式强敌 (vs_heuristic)</option>
+        <option value="mirror">3× RL 镜像自博弈 (mirror)</option>
+        <option value="vs_random">RL vs 2×随机 Bot (vs_random)</option>
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="recGames">录制局数</label>
+      <input id="recGames" class="form-number" type="number" min="1" max="10" value="1" />
+    </div>
+    <label style="display:flex; align-items:center; gap:7px; font-size:12px; cursor:pointer;">
+      <input id="recDeterministic" type="checkbox" checked />
+      <span>启用 Deterministic 确定性推理 (argmax)</span>
+    </label>
+    <div id="recStatus" style="font-size:12px; color:var(--text-muted); min-height:18px;"></div>
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button id="btnCancelRecord" class="btn">取消</button>
+      <button id="btnConfirmRecord" class="btn btn-primary">开始录制</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // Official image mappings (mirrors src/client/unitImages.ts, orderImages.ts, housePowerTokensImages.ts, garrisonTokens.ts)
+  const UNIT_IMAGES = {
+    baratheon: { footman: "/images/units/BarathFoot.png", knight: "/images/units/BarathKnight.png", "siege-engine": "/images/units/BarathSeige.png", ship: "/images/units/BarathShip.png", dragon: "/images/units/BaraDragon.png" },
+    lannister: { footman: "/images/units/LanFoot.png", knight: "/images/units/LanKnight.png", "siege-engine": "/images/units/LanSeige.png", ship: "/images/units/LanShip.png", dragon: "/images/units/LannDragon.png" },
+    stark:     { footman: "/images/units/StarFoot.png", knight: "/images/units/StarKnight.png", "siege-engine": "/images/units/StarSeige.png", ship: "/images/units/StarShip.png", dragon: "/images/units/StarDragon.png" },
+    greyjoy:   { footman: "/images/units/GreyFoot.png", knight: "/images/units/GreyKnight.png", "siege-engine": "/images/units/GreySeige.png", ship: "/images/units/GreyShip.png", dragon: "/images/units/GreyDragon.png" },
+    martell:   { footman: "/images/units/MartFoot.png", knight: "/images/units/MartKnight.png", "siege-engine": "/images/units/MartSeige.png", ship: "/images/units/MartShip.png", dragon: "/images/units/MartDragon.png" },
+    tyrell:    { footman: "/images/units/TyrFoot.png", knight: "/images/units/TyrKnight.png", "siege-engine": "/images/units/TyrSeige.png", ship: "/images/units/TyrShip.png", dragon: "/images/units/TyrDragon.png" },
+    arryn:     { footman: "/images/units/ArrynFoot.png", knight: "/images/units/ArrynKnight.png", "siege-engine": "/images/units/ArrynSiege.png", ship: "/images/units/ArrynShip.png", dragon: "/images/units/ArrDragon.png" },
+    bolton:    { footman: "/images/units/BoltonFoot.png", knight: "/images/units/BoltonKnight.png", "siege-engine": "/images/units/BoltonSiege.png", ship: "/images/units/BoltonShip.png", dragon: "/images/units/BoltDragon.png" },
+    targaryen: { footman: "/images/units/TargFoot.png", knight: "/images/units/TargKnight.png", ship: "/images/units/TargShip.png", dragon: "/images/units/TargDragon.png" }
+  };
+
+  const ORDER_IMAGES = {
+    "march-minus-one": "/images/orders/MarchM.png",
+    march: "/images/orders/March.png",
+    "march-plus-one": "/images/orders/MarchP.png",
+    "defense-plus-one": "/images/orders/Defend.png",
+    "defense-plus-two": "/images/orders/DefendP.png",
+    support: "/images/orders/Support.png",
+    "support-plus-one": "/images/orders/SupportP.png",
+    "consolidate-power": "/images/orders/Consolidate.png",
+    "special-consolidate-power": "/images/orders/ConsolidateP.png",
+    raid: "/images/orders/Raid.png",
+    "special-raid": "/images/orders/RaidP.png",
+    "defense-plus-three": "/images/orders/DefenceP3Vassal.png",
+    "raid-support-plus-one": "/images/orders/SupportorRaidVassal.png",
+    "defense-plus-one-muster": "/images/orders/DefenceMusterVassal.png",
+    "sea-march": "/images/orders/SeaMarchM.png",
+    "sea-support": "/images/orders/SeaSupport.png",
+    "sea-iron-bank": "/images/orders/SeaIronBank.png"
+  };
+
+  const POWER_TOKEN_IMAGES = {
+    baratheon: "/images/power-tokens/BaratheonPower.png",
+    lannister: "/images/power-tokens/LannisterPower.png",
+    stark: "/images/power-tokens/StarkPower.png",
+    greyjoy: "/images/power-tokens/GreyjoyPower.png",
+    martell: "/images/power-tokens/MartellPower.png",
+    tyrell: "/images/power-tokens/TyrellPower.png",
+    arryn: "/images/power-tokens/ArrynPower.png",
+    bolton: "/images/power-tokens/BoltonPower.png",
+    targaryen: "/images/power-tokens/TargaryenPower.png"
+  };
+
+  const GARRISON_BY_REGION = {
+    "kings-landing": "/images/garrisons/kings-landing-5.png",
+    pyke: "/images/garrisons/pyke-2.png",
+    winterfell: "/images/garrisons/winterfell-2.png",
+    lannisport: "/images/garrisons/lannisport-2.png",
+    sunspear: "/images/garrisons/sunspear-2.png",
+    highgarden: "/images/garrisons/highgarden-2.png",
+    dragonstone: "/images/garrisons/dragonstone-2.png",
+    "storms-end": "/images/garrisons/storms-end.png",
+    oldtown: "/images/garrisons/oldtown.png",
+    braavos: "/images/garrisons/braavos-5.png",
+    pentos: "/images/garrisons/pentos-2.png"
+  };
+
+  const HOUSE_COLORS = {
+    baratheon: "#e6d228",
+    lannister: "#e04856",
+    stark: "#eef2f7",
+    martell: "#f59e0b",
+    greyjoy: "#8e9aa8",
+    tyrell: "#34c77b",
+    arryn: "#38bdf8",
+    bolton: "#f472b6",
+    targaryen: "#a855f7"
+  };
+
+  const HOUSE_ZH = {
+    baratheon: "拜拉席恩",
+    lannister: "兰尼斯特",
+    stark: "史塔克",
+    greyjoy: "葛雷乔伊",
+    tyrell: "提利尔",
+    martell: "马泰尔",
+    arryn: "艾林",
+    bolton: "波顿",
+    targaryen: "坦格利安"
+  };
+
+  const UNIT_ZH = {
+    footman: "步兵",
+    knight: "骑士",
+    "siege-engine": "攻城车",
+    ship: "战舰",
+    dragon: "巨龙"
+  };
+
+  const ORDER_ZH = {
+    "march-minus-one": "行军 -1",
+    march: "行军 +0",
+    "march-plus-one": "行军 +1",
+    "defense-plus-one": "防御 +1",
+    "defense-plus-two": "防御 +2",
+    "defense-plus-three": "防御 +3",
+    support: "支援 +0",
+    "support-plus-one": "支援 +1",
+    "consolidate-power": "巩固权力",
+    "special-consolidate-power": "巩固权力 ★",
+    raid: "劫掠",
+    "special-raid": "劫掠 ★",
+    "raid-support-plus-one": "劫掠/支援 +1",
+    "defense-plus-one-muster": "防御+1/募兵",
+    "sea-march": "海运 -1",
+    "sea-support": "海战支援",
+    "sea-iron-bank": "铁金库"
+  };
+
+  const state = {
+    matches: [],
+    filter: "all",
+    search: "",
+    activeMatchId: null,
+    timeline: null,
+    frameIdx: 0,
+    playing: false,
+    speed: 1,
+    playTimer: null,
+    zoomMode: "fit", // "fit" | "manual"
+    manualZoom: 1,
+    fitScale: 0.65,
+    showTerritory: false,
+    showOrders: true,
+    showNames: false,
+    cardsOpen: false,
+    activeTab: "logs",
+    logFilter: "all",
+    chatRoomFilter: "all",
+    hoveredRegionId: null,
+    regionPolys: new Map(),
+    domRegionState: new Map()
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function houseColor(hid) {
+    return HOUSE_COLORS[hid] || state.timeline?.houseMeta?.[hid]?.color || "#cbd5e1";
+  }
+
+  function houseName(hid) {
+    return HOUSE_ZH[hid] || state.timeline?.houseMeta?.[hid]?.name || hid;
+  }
+
+  function getGarrisonImg(regionId, strength) {
+    if (regionId === "the-eyrie") {
+      return strength === 4 ? "/images/garrisons/the-eyrie-4.png" : "/images/garrisons/the-eyrie-6.png";
+    }
+    if (GARRISON_BY_REGION[regionId]) return GARRISON_BY_REGION[regionId];
+    if (strength >= 2 && strength <= 6) return `/images/garrisons/garrison-${strength}.png`;
+    return "/images/garrisons/garrison-2.png";
+  }
+
+  function getUnitImg(houseId, unitType) {
+    return UNIT_IMAGES[houseId]?.[unitType] || UNIT_IMAGES.stark[unitType] || "";
+  }
+
+  // API Requests
+  async function loadMatches(autoSelectId = null) {
+    try {
+      const resp = await fetch("/api/matches");
+      const data = await resp.json();
+      if (!data.ok) throw new Error(data.error || "Failed to load matches");
+      state.matches = data.matches || [];
+      renderMatchList();
+
+      if (autoSelectId && state.matches.some((m) => m.id === autoSelectId)) {
+        await selectMatch(autoSelectId);
+      } else if (!state.activeMatchId && state.matches.length > 0) {
+        await selectMatch(state.matches[0].id);
+      }
+    } catch (err) {
+      $("matchList").innerHTML = `<div class="empty-state">加载对局失败：${esc(err.message)}</div>`;
+    }
+  }
+
+  async function selectMatch(matchId) {
+    stopPlayback();
+    state.activeMatchId = matchId;
+    renderMatchList();
+    $("mapLoadingText").textContent = "正在通过 GameReplayManager 重建官方逐帧快照...";
+    $("mapLoadingOverlay").classList.add("open");
+
+    try {
+      const resp = await fetch(`/api/matches/${encodeURIComponent(matchId)}/timeline`);
+      const data = await resp.json();
+      if (!data.ok) throw new Error(data.error || "Failed to load timeline");
+
+      state.timeline = data;
+      state.frameIdx = 0;
+      state.chatRoomFilter = "all";
+      state.activeTab = "logs";
+
+      setupMapStage();
+      buildRoundJumps();
+      renderLogsList();
+      setupChatTab();
+      renderRlChartStatic();
+      goToFrame(0, false);
+
+      $("topbarTitle").textContent = `${data.match.title} · ${data.match.playerCount}人局 (${data.frames.length} 帧)`;
+    } catch (err) {
+      $("eventSummaryText").textContent = `加载时间线失败：${err.message}`;
+    } finally {
+      $("mapLoadingOverlay").classList.remove("open");
+    }
+  }
+
+  // Match Selector Rendering
+  function renderMatchList() {
+    const q = state.search.trim().toLowerCase();
+    const filtered = state.matches.filter((m) => {
+      if (state.filter === "rl" && m.source !== "rl") return false;
+      if (state.filter === "archive" && m.source !== "archive") return false;
+      if (state.filter === "3p" && m.playerCount !== 3) return false;
+      if (state.filter === "6p" && m.playerCount !== 6) return false;
+      if (q) {
+        const hay = [
+          m.title,
+          m.category,
+          m.relPath,
+          m.winner || "",
+          ...(m.houses || []).map((h) => `${h} ${houseName(h)}`),
+          ...Object.values(m.seatControllers || {})
+        ].join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const container = $("matchList");
+    if (filtered.length === 0) {
+      container.innerHTML = `<div class="empty-state">没有符合条件的对局。<br/>可尝试切换筛选标签或点击右上角“录制新 RL 对局”。</div>`;
+      return;
+    }
+
+    container.innerHTML = filtered
+      .map((m) => {
+        const isActive = m.id === state.activeMatchId;
+        const srcBadge =
+          m.source === "rl"
+            ? `<span class="badge badge-rl">🤖 RL 实训</span>`
+            : m.source === "live"
+              ? `<span class="badge badge-live">🔴 实时存档</span>`
+              : `<span class="badge badge-archive">💬 历史战报</span>`;
+        const winMode =
+          m.winType === "7_castles" || m.winType === "instant_7_castles"
+            ? "7城绝杀"
+            : m.winType === "round_10" || m.winType === "round_10_tiebreaker"
+              ? "R10 终局"
+              : m.winType === "in_progress"
+                ? "进行中"
+                : m.winType;
+        const winBadge = m.winner
+          ? `<span class="badge badge-win">👑 ${esc(houseName(m.winner))} · ${esc(winMode)}</span>`
+          : `<span class="badge badge-pcount">${esc(winMode)}</span>`;
+
+        const seatTags = (m.houses || [])
+          .map((hid) => {
+            const ctrl = m.seatControllers?.[hid] || hid;
+            return `<span class="seat-tag" title="${esc(houseName(hid))}: ${esc(ctrl)}">
+              <span class="house-dot" style="background:${houseColor(hid)}"></span>
+              ${esc(ctrl)}
+            </span>`;
+          })
+          .join("");
+
+        const extras = [
+          `${m.rounds} 回合`,
+          m.hasValueTimeline ? "📈 胜率" : "",
+          m.hasChat ? "💬 外交" : ""
+        ]
+          .filter(Boolean)
+          .join(" · ");
+
+        return `
+          <div class="match-card ${isActive ? "active" : ""}" data-match-id="${esc(m.id)}">
+            <div class="mc-top">
+              <div class="mc-badges">
+                ${srcBadge}
+                <span class="badge badge-pcount">${m.playerCount}P</span>
+              </div>
+              ${winBadge}
+            </div>
+            <div class="mc-title">${esc(m.title)}</div>
+            <div class="mc-seats">${seatTags}</div>
+            <div class="mc-meta">
+              <span>${esc(extras)}</span>
+              <span>${m.logCount} 条日志</span>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    container.querySelectorAll(".match-card").forEach((el) => {
+      el.addEventListener("click", () => {
+        const id = el.getAttribute("data-match-id");
+        if (id) selectMatch(id);
+      });
+    });
+  }
+
+  // Map Initialization & Scaling
+  function setupMapStage() {
+    const tl = state.timeline;
+    if (!tl) return;
+
+    $("mapEmptyState").style.display = "none";
+    $("mapScaler").style.display = "block";
+    $("mapBgImg").src = tl.mapImage;
+
+    const stage = $("mapStage");
+    stage.style.width = `${tl.mapWidth}px`;
+    stage.style.height = `${tl.mapHeight}px`;
+
+    const svgUnder = $("mapSvgUnder");
+    svgUnder.setAttribute("viewBox", `0 0 ${tl.mapWidth} ${tl.mapHeight}`);
+    svgUnder.innerHTML = "";
+    state.regionPolys.clear();
+
+    const svgOver = $("mapSvgOver");
+    svgOver.setAttribute("viewBox", `0 0 ${tl.mapWidth} ${tl.mapHeight}`);
+
+    // Build region polygons once
+    for (const reg of Object.values(tl.regions)) {
+      if (!reg.polygonPoints) continue;
+      const poly = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+      poly.setAttribute("points", reg.polygonPoints);
+      poly.setAttribute("fill-rule", "evenodd");
+      poly.setAttribute("data-region-id", reg.id);
+      poly.classList.add("region-poly");
+      if (reg.blocked) {
+        poly.classList.add("blocked");
+      } else {
+        poly.addEventListener("mouseenter", (e) => onRegionHover(reg.id, e));
+        poly.addEventListener("mousemove", (e) => moveTooltip(e));
+        poly.addEventListener("mouseleave", onRegionLeave);
+      }
+      svgUnder.appendChild(poly);
+      state.regionPolys.set(reg.id, poly);
+    }
+
+    updateMapScale();
+  }
+
+  function updateMapScale() {
+    const tl = state.timeline;
+    if (!tl) return;
+    const vp = $("mapViewport");
+    const rect = vp.getBoundingClientRect();
+    const availW = Math.max(240, rect.width - 24);
+    const availH = Math.max(240, rect.height - 24);
+    state.fitScale = Math.min(availW / tl.mapWidth, availH / tl.mapHeight);
+
+    const scale = state.zoomMode === "fit" ? state.fitScale : state.manualZoom;
+    $("mapScaler").style.width = `${Math.round(tl.mapWidth * scale)}px`;
+    $("mapScaler").style.height = `${Math.round(tl.mapHeight * scale)}px`;
+    $("mapStage").style.transform = `scale(${scale})`;
+    $("zoomLabel").textContent = `${Math.round(scale * 100)}%`;
+
+    $("btnZoomFit").classList.toggle("btn-active", state.zoomMode === "fit");
+    $("btnZoom100").classList.toggle("btn-active", state.zoomMode === "manual" && Math.abs(state.manualZoom - 1) < 0.01);
+  }
+
+  // Frame Rendering
+  function goToFrame(idx, autoScrollLog = true) {
+    const tl = state.timeline;
+    if (!tl || tl.frames.length === 0) return;
+
+    const clamped = Math.max(0, Math.min(idx, tl.frames.length - 1));
+    state.frameIdx = clamped;
+    const frame = tl.frames[clamped];
+
+    const slider = $("timelineSlider");
+    slider.disabled = false;
+    slider.min = "0";
+    slider.max = String(tl.frames.length - 1);
+    slider.value = String(clamped);
+    $("frameCounter").textContent = `${clamped + 1} / ${tl.frames.length}`;
+    $("roundStepPill").textContent = `第 ${frame.round} 回合 · 帧 ${clamped + 1}/${tl.frames.length}`;
+
+    // Highlight round jump pill
+    document.querySelectorAll(".round-pill").forEach((el) => {
+      el.classList.toggle("active", Number(el.getAttribute("data-round")) === frame.round);
+    });
+
+    renderMapFrame(frame);
+    renderEventBanner(frame);
+    renderScoreboardAndTracks(frame);
+    updateRlPlayhead(frame);
+    highlightActiveLogRow(clamped, autoScrollLog);
+  }
+
+  function renderMapFrame(frame) {
+    const tl = state.timeline;
+    const regStateById = new Map();
+    for (const rs of frame.regions) regStateById.set(rs.id, rs);
+    state.domRegionState = regStateById;
+
+    // 1. Update SVG region highlights & optional territory tint
+    const hlRegions = frame.highlights?.regions || {};
+    for (const [rid, poly] of state.regionPolys.entries()) {
+      const staticReg = tl.regions[rid];
+      if (!staticReg || staticReg.blocked) continue;
+
+      const hlColor = hlRegions[rid];
+      const rs = regStateById.get(rid);
+      poly.classList.remove("hl-active");
+      poly.style.fill = "";
+      poly.style.fillOpacity = "";
+      poly.style.stroke = "";
+
+      if (hlColor) {
+        const color = hlColor === "black" ? "#cbd5e1" : hlColor;
+        poly.classList.add("hl-active");
+        poly.style.fill = color;
+        poly.style.stroke = "#ffffff";
+      } else if (state.showTerritory && rs?.controller && staticReg.type !== "sea") {
+        poly.style.fill = houseColor(rs.controller);
+        poly.style.fillOpacity = "0.20";
+        poly.style.stroke = houseColor(rs.controller);
+        poly.style.strokeWidth = "1";
+      }
+    }
+
+    // 2. Render Power Tokens, Units, Garrisons, Orders, Optional Name Badges
+    const domLayer = $("mapDomLayer");
+    const frag = document.createDocumentFragment();
+
+    for (const rs of frame.regions) {
+      const sreg = tl.regions[rs.id];
+      if (!sreg || sreg.blocked) continue;
+
+      if (rs.controlPowerToken && POWER_TOKEN_IMAGES[rs.controlPowerToken]) {
+        const pt = document.createElement("div");
+        pt.className = "map-power-token";
+        pt.style.left = `${sreg.powerTokenSlot.x}px`;
+        pt.style.top = `${sreg.powerTokenSlot.y}px`;
+        pt.style.backgroundImage = `url(${POWER_TOKEN_IMAGES[rs.controlPowerToken]})`;
+        frag.appendChild(pt);
+      }
+
+      const hasUnits = rs.units && rs.units.length > 0;
+      const hasGarrison = rs.garrison > 0;
+      const hasLoyalty = rs.loyaltyTokens > 0;
+
+      if (hasUnits || hasGarrison || hasLoyalty) {
+        const uBox = document.createElement("div");
+        uBox.className = "map-units-container";
+        uBox.style.left = `${sreg.unitSlot.point.x}px`;
+        uBox.style.top = `${sreg.unitSlot.point.y}px`;
+        uBox.style.width = `${sreg.unitSlot.width}px`;
+        uBox.style.flexWrap = sreg.type === "land" ? "wrap-reverse" : "wrap";
+
+        const compact = (rs.units?.length || 0) + (hasGarrison ? 1 : 0) > 4;
+        for (const u of rs.units || []) {
+          const uEl = document.createElement("div");
+          uEl.className = "map-unit-icon" + (compact ? " compact" : "") + (u.wounded ? " wounded" : "");
+          uEl.style.backgroundImage = `url(${getUnitImg(u.house, u.type)})`;
+          if (u.wounded) {
+            uEl.style.transform = u.type === "ship" ? "rotate(-38deg)" : "rotate(90deg)";
+          }
+          uBox.appendChild(uEl);
+        }
+
+        if (hasGarrison) {
+          const gEl = document.createElement("div");
+          gEl.className = "map-garrison-icon";
+          gEl.style.backgroundImage = `url(${getGarrisonImg(rs.id, rs.garrison)})`;
+          uBox.appendChild(gEl);
+        }
+
+        if (hasLoyalty) {
+          const lEl = document.createElement("div");
+          lEl.className = "map-loyalty-token";
+          lEl.style.backgroundImage = "url(/images/power-tokens/Loyalty.png)";
+          lEl.textContent = rs.loyaltyTokens > 1 ? String(rs.loyaltyTokens) : "";
+          uBox.appendChild(lEl);
+        }
+        frag.appendChild(uBox);
+      }
+
+      if (state.showOrders && rs.order && ORDER_IMAGES[rs.order.type]) {
+        const oWrap = document.createElement("div");
+        oWrap.className = "map-order-container";
+        oWrap.style.left = `${sreg.orderSlot.x}px`;
+        oWrap.style.top = `${sreg.orderSlot.y}px`;
+
+        const oEl = document.createElement("div");
+        const isSea = rs.order.type.includes("sea-");
+        oEl.className = "map-order-icon" + (isSea ? " sea-border" : "") + (rs.order.restricted ? " restricted" : "");
+        oEl.style.backgroundImage = `url(${ORDER_IMAGES[rs.order.type]})`;
+        if (isSea && rs.controller) {
+          oEl.style.borderColor = houseColor(rs.controller);
+        }
+        oWrap.appendChild(oEl);
+        frag.appendChild(oWrap);
+      }
+
+      if (state.showNames && (sreg.castleLevel > 0 || sreg.type === "land")) {
+        const nEl = document.createElement("div");
+        nEl.className = "map-name-badge";
+        nEl.style.left = `${sreg.nameSlot.x}px`;
+        nEl.style.top = `${sreg.nameSlot.y}px`;
+        nEl.textContent = sreg.zhName + (sreg.castleLevel === 2 ? " ★" : sreg.castleLevel === 1 ? " •" : "");
+        frag.appendChild(nEl);
+      }
+    }
+
+    domLayer.innerHTML = "";
+    domLayer.appendChild(frag);
+
+    // 3. Render Curved Animated Arrows
+    const defs = $("arrowDefs");
+    const arrowLayer = $("arrowLayer");
+    defs.innerHTML = "";
+    arrowLayer.innerHTML = "";
+
+    const arrows = frame.highlights?.arrows || [];
+    arrows.forEach((arr, idx) => {
+      const fromReg = tl.regions[arr.from];
+      const toReg = tl.regions[arr.to];
+      if (!fromReg || !toReg || arr.from === arr.to) return;
+
+      const x1 = fromReg.unitSlot.point.x;
+      const y1 = fromReg.unitSlot.point.y;
+      const x2 = toReg.unitSlot.point.x;
+      const y2 = toReg.unitSlot.point.y;
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+      const bend = Math.min(46, len * 0.24) * (idx % 2 === 0 ? 1 : -1);
+      const cx = (x1 + x2) / 2 + nx * bend;
+      const cy = (y1 + y2) / 2 + ny * bend;
+
+      const strokeCol = arr.color === "black" ? "#cbd5e1" : (arr.color || "#f0c96d");
+      const markerId = `arrowhead-${idx}`;
+
+      const marker = document.createElementNS("http://www.w3.org/2000/svg", "marker");
+      marker.setAttribute("id", markerId);
+      marker.setAttribute("viewBox", "0 0 10 10");
+      marker.setAttribute("refX", "7.5");
+      marker.setAttribute("refY", "5");
+      marker.setAttribute("markerWidth", "6");
+      marker.setAttribute("markerHeight", "6");
+      marker.setAttribute("orient", "auto-start-reverse");
+
+      const poly = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+      poly.setAttribute("points", "0,1 10,5 0,9 2.2,5");
+      poly.setAttribute("fill", strokeCol);
+      poly.setAttribute("stroke", "#0a0e14");
+      poly.setAttribute("stroke-width", "1");
+      marker.appendChild(poly);
+      defs.appendChild(marker);
+
+      const d = `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`;
+
+      const casing = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      casing.setAttribute("d", d);
+      casing.setAttribute("fill", "none");
+      casing.setAttribute("stroke", "rgba(0,0,0,0.78)");
+      casing.setAttribute("stroke-width", "8");
+      casing.setAttribute("stroke-linecap", "round");
+      arrowLayer.appendChild(casing);
+
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", d);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", strokeCol);
+      path.setAttribute("stroke-width", "4.2");
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("marker-end", `url(#${markerId})`);
+      path.classList.add("march-arrow-flow");
+      arrowLayer.appendChild(path);
+
+      const tail = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      tail.setAttribute("cx", String(x1));
+      tail.setAttribute("cy", String(y1));
+      tail.setAttribute("r", "5.5");
+      tail.setAttribute("fill", strokeCol);
+      tail.setAttribute("stroke", "#0a0e14");
+      tail.setAttribute("stroke-width", "2");
+      arrowLayer.appendChild(tail);
+    });
+  }
+
+  // Hover Tooltip
+  function onRegionHover(regionId, event) {
+    state.hoveredRegionId = regionId;
+    renderTooltipContent(regionId);
+    $("mapTooltip").style.display = "block";
+    moveTooltip(event);
+  }
+
+  function onRegionLeave() {
+    state.hoveredRegionId = null;
+    $("mapTooltip").style.display = "none";
+  }
+
+  function moveTooltip(event) {
+    const tt = $("mapTooltip");
+    if (tt.style.display === "none") return;
+    const pad = 14;
+    let x = event.clientX + pad;
+    let y = event.clientY + pad;
+    const rect = tt.getBoundingClientRect();
+    if (x + rect.width > window.innerWidth - 10) x = event.clientX - rect.width - pad;
+    if (y + rect.height > window.innerHeight - 10) y = event.clientY - rect.height - pad;
+    tt.style.left = `${Math.max(8, x)}px`;
+    tt.style.top = `${Math.max(8, y)}px`;
+  }
+
+  function renderTooltipContent(regionId) {
+    const tl = state.timeline;
+    const reg = tl?.regions?.[regionId];
+    if (!reg) return;
+    const rs = state.domRegionState.get(regionId);
+
+    const terrain = reg.type === "land" ? "陆地" : reg.type === "sea" ? "海域" : "港口";
+    const icons = [
+      reg.castleLevel === 2 ? "🏯 要塞" : reg.castleLevel === 1 ? "🏰 城堡" : "",
+      reg.supplyIcons > 0 ? `🛢️×${reg.supplyIcons}` : "",
+      reg.crownIcons > 0 ? `👑×${reg.crownIcons}` : ""
+    ].filter(Boolean).join(" ");
+
+    const ctrlHtml = rs?.controller
+      ? `<span style="color:${houseColor(rs.controller)}; font-weight:700;">${esc(houseName(rs.controller))}</span>`
+      : `<span style="color:var(--text-dim);">无主</span>`;
+
+    const unitCounts = new Map();
+    for (const u of rs?.units || []) {
+      const k = `${UNIT_ZH[u.type] || u.type}${u.wounded ? "(伤)" : ""}`;
+      unitCounts.set(k, (unitCounts.get(k) || 0) + 1);
+    }
+    const unitsStr = unitCounts.size > 0
+      ? Array.from(unitCounts.entries()).map(([k, n]) => `${k}×${n}`).join("，")
+      : "无兵力";
+
+    const orderStr = rs?.order ? (ORDER_ZH[rs.order.type] || rs.order.type) : "无";
+
+    $("mapTooltip").innerHTML = `
+      <div class="tt-header">
+        <span class="tt-title">${esc(reg.zhName)}</span>
+        <span class="tt-sub">${esc(reg.name)} · ${terrain}</span>
+      </div>
+      ${icons ? `<div class="tt-row"><span class="tt-lbl">资源/防务</span><span>${icons}</span></div>` : ""}
+      <div class="tt-row"><span class="tt-lbl">控制家族</span>${ctrlHtml}</div>
+      <div class="tt-row"><span class="tt-lbl">驻军兵力</span><span>${esc(unitsStr)}${rs?.garrison > 0 ? ` + 驻军(${rs.garrison})` : ""}</span></div>
+      <div class="tt-row"><span class="tt-lbl">当前指令</span><span>${esc(orderStr)}</span></div>
+      ${rs?.controlPowerToken ? `<div class="tt-row"><span class="tt-lbl">权力标记</span><span>${esc(houseName(rs.controlPowerToken))}</span></div>` : ""}
+    `;
+  }
+
+  // Event Banner & Combat Duel Card
+  function renderEventBanner(frame) {
+    $("eventTypeTag").textContent = frame.eventType;
+    $("eventRoundTag").textContent = `第 ${frame.round} 回合 · 日志 #${frame.logIndex}`;
+    $("eventSummaryText").textContent = frame.summary;
+
+    const duelBox = $("combatDuelContainer");
+    const cd = frame.combatDetail;
+    if (!cd) {
+      duelBox.innerHTML = "";
+      return;
+    }
+
+    const tl = state.timeline;
+    const renderSide = (role, houseId, regId, cardId, total, bd) => {
+      const isWin = cd.winner === houseId;
+      const cardMeta = cardId ? tl?.houseMeta?.[houseId]?.houseCards?.[cardId] : null;
+      const thumbHtml = cardMeta?.image
+        ? `<div class="combat-card-thumb" style="background-image:url(${cardMeta.image})"></div>`
+        : "";
+      const cardTitle = cardMeta
+        ? `${cardMeta.name} (${cardMeta.combatStrength}${cardMeta.swordIcons ? " ⚔️" + cardMeta.swordIcons : ""}${cardMeta.towerIcons ? " 🏰" + cardMeta.towerIcons : ""})`
+        : cardId || "无家族卡";
+      const regName = tl?.regions?.[regId]?.zhName || regId;
+
+      return `
+        <div class="combat-side ${isWin ? "winner" : ""}">
+          <div class="combat-side-head">
+            <span style="color:${houseColor(houseId)}">${role} · ${esc(houseName(houseId))} ${isWin ? "👑" : ""}</span>
+            <span class="combat-total">${total}</span>
+          </div>
+          <div style="font-size:10.5px; color:var(--text-muted);">出兵地：${esc(regName)}</div>
+          <div class="combat-line"><span>部队战力</span><span>${bd.army} (${esc((bd.armyUnits || []).map((u) => UNIT_ZH[u] || u).join("+") || "0")})</span></div>
+          <div class="combat-line"><span>指令 / 驻军</span><span>${bd.orderBonus >= 0 ? "+" : ""}${bd.orderBonus} / +${bd.garrison}</span></div>
+          <div class="combat-line"><span>支援 / 钢剑</span><span>+${bd.support} / +${bd.valyrianSteelBlade}</span></div>
+          <div class="combat-card-chip">
+            ${thumbHtml}
+            <div style="font-size:10.5px; line-height:1.25;">
+              <div style="font-weight:700; color:var(--text);">${esc(cardTitle)}</div>
+              <div style="color:var(--text-muted);">卡牌战力 +${bd.houseCardStrength}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    };
+
+    duelBox.innerHTML = `
+      <div class="combat-card">
+        <div class="combat-grid">
+          ${renderSide("攻方", cd.attacker, cd.attackingRegion, cd.attackerCard, cd.attackerTotal, cd.attackerBreakdown)}
+          <div class="combat-vs">
+            <span>⚔️</span>
+            <span>VS</span>
+          </div>
+          ${renderSide("守方", cd.defender, cd.defendingRegion, cd.defenderCard, cd.defenderTotal, cd.defenderBreakdown)}
+        </div>
+      </div>
+    `;
+  }
+
+  // RL Win-Probability Chart
+  function computeNormalizedShares(point, houses) {
+    const rawVals = houses.map((h) => point.houseValues[h] ?? 0);
+    const allNonNeg = rawVals.every((v) => v >= 0);
+    const sum = rawVals.reduce((a, b) => a + b, 0);
+    if (allNonNeg && Math.abs(sum - 1) < 0.08 && sum > 0) {
+      return houses.map((h, i) => ({ houseId: h, share: rawVals[i] / sum, raw: rawVals[i] }));
+    }
+    const weights = rawVals.map((v) => Math.max(0.02, (v + 1) * 0.5));
+    const wSum = weights.reduce((a, b) => a + b, 0) || 1;
+    return houses.map((h, i) => ({ houseId: h, share: weights[i] / wSum, raw: rawVals[i] }));
+  }
+
+  function renderRlChartStatic() {
+    const tl = state.timeline;
+    const card = $("rlValueCard");
+    if (!tl || !tl.valueTimeline || tl.valueTimeline.length === 0) {
+      card.style.display = "none";
+      return;
+    }
+    card.style.display = "block";
+
+    const houses = tl.match.houses || [];
+    const pts = tl.valueTimeline;
+    const svg = $("evalChartSvg");
+    const W = 400;
+    const H = 110;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+    let html = "";
+    // Horizontal grid lines at 25%, 50%, 75%
+    for (const p of [0.25, 0.5, 0.75]) {
+      const y = H - p * H;
+      html += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 3" />`;
+    }
+
+    const xOf = (idx) => (pts.length <= 1 ? 0 : (idx / (pts.length - 1)) * W);
+
+    for (const hid of houses) {
+      const d = pts
+        .map((pt, idx) => {
+          const shares = computeNormalizedShares(pt, houses);
+          const s = shares.find((x) => x.houseId === hid)?.share ?? (1 / houses.length);
+          const x = xOf(idx).toFixed(1);
+          const y = (H - 6 - s * (H - 12)).toFixed(1);
+          return `${idx === 0 ? "M" : "L"} ${x} ${y}`;
+        })
+        .join(" ");
+      html += `<path d="${d}" fill="none" stroke="${houseColor(hid)}" stroke-width="2" stroke-linejoin="round" opacity="0.9" />`;
+    }
+
+    html += `<line id="evalPlayhead" x1="0" y1="0" x2="0" y2="${H}" stroke="#f0c96d" stroke-width="1.6" stroke-dasharray="3 2" />`;
+    svg.innerHTML = html;
+
+    // Click to jump
+    $("evalSvgWrap").onclick = (e) => {
+      const rect = $("evalSvgWrap").getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const pIdx = Math.round(ratio * (pts.length - 1));
+      const pt = pts[pIdx];
+      if (pt) {
+        if (pt.logIndex != null) {
+          let bestF = 0;
+          let bestDist = Infinity;
+          tl.frames.forEach((f, fi) => {
+            const dist = Math.abs(f.logIndex - pt.logIndex);
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestF = fi;
+            }
+          });
+          goToFrame(bestF);
+        } else {
+          goToFrame(Math.round(ratio * (tl.frames.length - 1)));
+        }
+      }
+    };
+  }
+
+  function updateRlPlayhead(frame) {
+    const tl = state.timeline;
+    const pts = tl?.valueTimeline || [];
+    if (pts.length === 0) return;
+
+    let matchIdx = 0;
+    const hasLogIndices = pts.some((p) => p.logIndex != null);
+    if (hasLogIndices) {
+      let bestDist = Infinity;
+      pts.forEach((p, idx) => {
+        if (p.logIndex == null) return;
+        const dist = Math.abs(p.logIndex - frame.logIndex);
+        if (dist < bestDist) {
+          bestDist = dist;
+          matchIdx = idx;
+        }
+      });
+    } else {
+      const ratio = tl.frames.length > 1 ? state.frameIdx / (tl.frames.length - 1) : 0;
+      matchIdx = Math.round(ratio * (pts.length - 1));
+    }
+
+    const pt = pts[matchIdx];
+    const houses = tl.match.houses || [];
+    const shares = computeNormalizedShares(pt, houses);
+
+    const playhead = $("evalPlayhead");
+    if (playhead) {
+      const x = pts.length <= 1 ? 0 : (matchIdx / (pts.length - 1)) * 400;
+      playhead.setAttribute("x1", x.toFixed(1));
+      playhead.setAttribute("x2", x.toFixed(1));
+    }
+
+    $("evalBar").innerHTML = shares
+      .map((s) => `<div class="eval-seg" style="width:${(s.share * 100).toFixed(1)}%; background:${houseColor(s.houseId)}" title="${esc(houseName(s.houseId))}: ${(s.share * 100).toFixed(1)}%"></div>`)
+      .join("");
+
+    $("evalLegend").innerHTML = shares
+      .map((s) => `<span style="display:inline-flex; align-items:center; gap:4px;">
+        <span class="house-dot" style="background:${houseColor(s.houseId)}"></span>
+        <span>${esc(houseName(s.houseId))} <b>${(s.share * 100).toFixed(0)}%</b> <span style="color:var(--text-dim);">(${s.raw >= 0 ? "+" : ""}${s.raw.toFixed(2)})</span></span>
+      </span>`)
+      .join("");
+
+    $("rlValueReadout").textContent = `点位 ${matchIdx + 1}/${pts.length}`;
+  }
+
+  // Scoreboard, Tracks & House Cards
+  function renderScoreboardAndTracks(frame) {
+    const tl = state.timeline;
+    const ctrlMap = tl?.match?.seatControllers || {};
+
+    $("scoreTableBody").innerHTML = frame.houses
+      .map((h) => {
+        const ctrl = ctrlMap[h.id] ? ` <span style="color:var(--text-dim); font-size:10px;">(${esc(ctrlMap[h.id])})</span>` : "";
+        return `
+          <tr>
+            <td>
+              <span class="house-pill">
+                <span class="house-dot" style="background:${houseColor(h.id)}"></span>
+                <span style="color:${houseColor(h.id)}">${esc(houseName(h.id))}</span>${ctrl}
+              </span>
+            </td>
+            <td class="vp-badge">${h.victoryPoints} / 7</td>
+            <td>${h.landAreaCount}</td>
+            <td>${h.supply}</td>
+            <td>🪙 ${h.powerTokens}</td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    const t = frame.tracks;
+    const renderTrack = (icon, label, arr, suffix = "") => `
+      <div class="track-row">
+        <div class="track-lbl">${icon} ${label}</div>
+        <div class="track-order">
+          ${arr
+            .map((hid, idx) => `<span class="track-node ${idx === 0 ? "first" : ""}">
+              <span class="house-dot" style="background:${houseColor(hid)}"></span>
+              ${esc(houseName(hid))}${idx === 0 && suffix ? suffix : ""}
+            </span>`)
+            .join("")}
+        </div>
+      </div>
+    `;
+
+    const wPct = Math.min(100, Math.round(((t.wildlingStrength || 0) / 12) * 100));
+    $("tracksBox").innerHTML =
+      renderTrack("👑", "铁王座", t.ironThrone) +
+      renderTrack("⚔️", "封地", t.fiefdoms, t.vsbUsed ? " (钢剑已用)" : " 🗡️") +
+      renderTrack("🐦", "御前会议", t.kingsCourt) +
+      `<div class="wildling-meter">
+        <div class="track-lbl">🐺 野人威胁</div>
+        <div class="wildling-bar-bg"><div class="wildling-bar-fill" style="width:${wPct}%"></div></div>
+        <span style="font-weight:800; color:${t.wildlingStrength >= 10 ? "var(--red)" : "var(--gold-bright)"}; font-size:11px;">${t.wildlingStrength} / 12</span>
+      </div>`;
+
+    // House Cards Accordion
+    const drawer = $("houseCardsDrawer");
+    drawer.innerHTML = frame.houses
+      .map((h) => {
+        const metaCards = tl?.houseMeta?.[h.id]?.houseCards || {};
+        const cardsHtml = (h.houseCards || [])
+          .map((hc) => {
+            const cm = metaCards[hc.id];
+            const label = cm ? `${cm.name}(${cm.combatStrength})` : hc.id;
+            const isUsed = hc.state !== 0;
+            return `<span class="hc-chip ${isUsed ? "used" : ""}" title="${isUsed ? "已使用" : "可用"}">${esc(label)}</span>`;
+          })
+          .join("");
+        return `
+          <div class="hc-house-row">
+            <div style="font-size:11px; font-weight:700; color:${houseColor(h.id)}">${esc(houseName(h.id))}</div>
+            <div class="hc-list">${cardsHtml || `<span style="color:var(--text-dim); font-size:10.5px;">无手牌数据</span>`}</div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  // Round Quick Jumps
+  function buildRoundJumps() {
+    const tl = state.timeline;
+    const container = $("roundJumps");
+    if (!tl) {
+      container.innerHTML = "";
+      return;
+    }
+
+    const roundStartFrame = new Map();
+    tl.frames.forEach((f, idx) => {
+      if (!roundStartFrame.has(f.round)) roundStartFrame.set(f.round, idx);
+    });
+
+    container.innerHTML = Array.from(roundStartFrame.entries())
+      .map(([r, fIdx]) => `<button class="round-pill" data-round="${r}" data-frame="${fIdx}">R${r}</button>`)
+      .join("");
+
+    container.querySelectorAll(".round-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        stopPlayback();
+        goToFrame(Number(btn.getAttribute("data-frame")));
+      });
+    });
+  }
+
+  // Logs List
+  const COMBAT_LOG_TYPES = new Set([
+    "attack", "combat-result", "combat-valyrian-sword-used", "march-resolved",
+    "raid-done", "retreat-region-chosen", "retreat-casualties-suffered",
+    "killed-after-combat", "immediatly-killed-after-combat"
+  ]);
+  const TURN_LOG_TYPES = new Set([
+    "turn-begin", "orders-revealed", "westeros-cards-drawn",
+    "clash-of-kings-bidding-done", "clash-of-kings-final-ordering",
+    "wildling-bidding", "supply-adjusted", "winner-declared"
+  ]);
+
+  function renderLogsList() {
+    const tl = state.timeline;
+    const panel = $("tabPanelLogs");
+    if (!tl || tl.frames.length === 0) {
+      panel.innerHTML = `<div class="empty-state">暂无日志</div>`;
+      $("logsCount").textContent = "0";
+      return;
+    }
+
+    const visibleFrames = tl.frames.filter((f) => {
+      if (state.logFilter === "combat") return COMBAT_LOG_TYPES.has(f.eventType);
+      if (state.logFilter === "turn") return TURN_LOG_TYPES.has(f.eventType);
+      return true;
+    });
+
+    $("logsCount").textContent = String(visibleFrames.length);
+    panel.innerHTML = visibleFrames
+      .map((f) => {
+        const isCombat = f.eventType === "combat-result" || f.eventType === "attack";
+        return `
+          <div class="log-row ${isCombat ? "combat" : ""} ${f.frameIndex === state.frameIdx ? "active" : ""}" data-frame-idx="${f.frameIndex}">
+            <span class="log-rtag">R${f.round}</span>
+            <span>${esc(f.summary)}</span>
+          </div>
+        `;
+      })
+      .join("");
+
+    panel.querySelectorAll(".log-row").forEach((el) => {
+      el.addEventListener("click", () => {
+        stopPlayback();
+        goToFrame(Number(el.getAttribute("data-frame-idx")), false);
+      });
+    });
+  }
+
+  function highlightActiveLogRow(frameIdx, autoScroll) {
+    const panel = $("tabPanelLogs");
+    let activeEl = null;
+    panel.querySelectorAll(".log-row").forEach((el) => {
+      const match = Number(el.getAttribute("data-frame-idx")) === frameIdx;
+      el.classList.toggle("active", match);
+      if (match) activeEl = el;
+    });
+    if (autoScroll && activeEl && state.activeTab === "logs") {
+      const pRect = panel.getBoundingClientRect();
+      const eRect = activeEl.getBoundingClientRect();
+      if (eRect.top < pRect.top || eRect.bottom > pRect.bottom) {
+        panel.scrollTop += eRect.top - pRect.top - pRect.height * 0.35;
+      }
+    }
+  }
+
+  // Diplomacy Chat Tab
+  function setupChatTab() {
+    const msgs = state.timeline?.chatMessages || [];
+    const tabBtn = $("tabBtnChat");
+    if (msgs.length === 0) {
+      tabBtn.classList.add("hidden");
+      switchTab("logs");
+      return;
+    }
+    tabBtn.classList.remove("hidden");
+    $("chatCount").textContent = String(msgs.length);
+
+    const rooms = new Map();
+    for (const m of msgs) {
+      if (!rooms.has(m.roomId)) {
+        rooms.set(m.roomId, { id: m.roomId, label: m.roomLabel, isPublic: m.isPublic, count: 0 });
+      }
+      rooms.get(m.roomId).count++;
+    }
+
+    const filterBar = $("chatRoomFilters");
+    const chips = [
+      `<button class="chip ${state.chatRoomFilter === "all" ? "active" : ""}" data-room="all">全部 (${msgs.length})</button>`,
+      ...Array.from(rooms.values()).map(
+        (r) => `<button class="chip ${state.chatRoomFilter === r.id ? "active" : ""}" data-room="${esc(r.id)}">${r.isPublic ? "🌐" : "🔒"} ${esc(r.label)} (${r.count})</button>`
+      )
+    ];
+    filterBar.innerHTML = chips.join("");
+    filterBar.querySelectorAll(".chip").forEach((c) => {
+      c.addEventListener("click", () => {
+        state.chatRoomFilter = c.getAttribute("data-room") || "all";
+        filterBar.querySelectorAll(".chip").forEach((x) => x.classList.toggle("active", x === c));
+        renderChatMessages();
+      });
+    });
+
+    renderChatMessages();
+  }
+
+  function renderChatMessages() {
+    const msgs = (state.timeline?.chatMessages || []).filter(
+      (m) => state.chatRoomFilter === "all" || m.roomId === state.chatRoomFilter
+    );
+    const list = $("chatMsgList");
+    if (msgs.length === 0) {
+      list.innerHTML = `<div class="empty-state">该频道暂无聊天记录</div>`;
+      return;
+    }
+
+    list.innerHTML = msgs
+      .map((m) => {
+        const senderColor = m.senderHouseId ? houseColor(m.senderHouseId) : "#e6edf7";
+        const senderHouse = m.senderHouseId ? `${houseName(m.senderHouseId)} · ` : "";
+        const timeStr = m.createdAt ? m.createdAt.replace("T", " ").slice(5, 19) : "";
+        return `
+          <div class="chat-msg">
+            <div class="chat-msg-head">
+              <span style="font-weight:700; color:${senderColor}">
+                ${esc(senderHouse)}${esc(m.senderName)}
+              </span>
+              <span class="chat-room-pill ${m.isPublic ? "" : "private"}">${esc(m.roomLabel)}</span>
+            </div>
+            <div class="chat-text">${esc(m.text)}</div>
+            ${timeStr ? `<div style="font-size:10px; color:var(--text-dim); margin-top:4px; text-align:right;">${esc(timeStr)}</div>` : ""}
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  function switchTab(tab) {
+    state.activeTab = tab;
+    $("tabBtnLogs").classList.toggle("active", tab === "logs");
+    $("tabBtnChat").classList.toggle("active", tab === "chat");
+    $("tabPanelLogs").style.display = tab === "logs" ? "block" : "none";
+    $("tabPanelChat").style.display = tab === "chat" ? "block" : "none";
+    $("logFilterBox").style.display = tab === "logs" ? "flex" : "none";
+  }
+
+  // Playback Controls
+  function startPlayback() {
+    if (!state.timeline || state.timeline.frames.length === 0) return;
+    if (state.frameIdx >= state.timeline.frames.length - 1) {
+      goToFrame(0);
+    }
+    state.playing = true;
+    $("btnPlayPause").textContent = "⏸ 暂停";
+    scheduleNextTick();
+  }
+
+  function stopPlayback() {
+    state.playing = false;
+    if (state.playTimer) {
+      clearTimeout(state.playTimer);
+      state.playTimer = null;
+    }
+    $("btnPlayPause").textContent = "▶ 播放";
+  }
+
+  function scheduleNextTick() {
+    if (!state.playing || !state.timeline) return;
+    const baseMs = 900 / state.speed;
+    state.playTimer = setTimeout(() => {
+      if (!state.playing) return;
+      if (state.frameIdx < state.timeline.frames.length - 1) {
+        goToFrame(state.frameIdx + 1);
+        scheduleNextTick();
+      } else {
+        stopPlayback();
+      }
+    }, baseMs);
+  }
+
+  function jumpRound(delta) {
+    const tl = state.timeline;
+    if (!tl || tl.frames.length === 0) return;
+    const curRound = tl.frames[state.frameIdx].round;
+    const targetRound = curRound + delta;
+    const idx = tl.frames.findIndex((f) => f.round === targetRound);
+    if (idx !== -1) {
+      goToFrame(idx);
+    } else if (delta > 0) {
+      goToFrame(tl.frames.length - 1);
+    } else {
+      goToFrame(0);
+    }
+  }
+
+  // Wire UI Events
+  $("matchSearch").addEventListener("input", (e) => {
+    state.search = e.target.value;
+    renderMatchList();
+  });
+
+  $("filterChips").querySelectorAll(".chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.filter = btn.getAttribute("data-filter") || "all";
+      $("filterChips").querySelectorAll(".chip").forEach((x) => x.classList.toggle("active", x === btn));
+      renderMatchList();
+    });
+  });
+
+  $("btnRefreshMatches").addEventListener("click", () => loadMatches(state.activeMatchId));
+
+  $("btnToggleTerritory").addEventListener("click", () => {
+    state.showTerritory = !state.showTerritory;
+    $("btnToggleTerritory").classList.toggle("btn-active", state.showTerritory);
+    if (state.timeline) goToFrame(state.frameIdx, false);
+  });
+
+  $("btnToggleOrders").addEventListener("click", () => {
+    state.showOrders = !state.showOrders;
+    $("btnToggleOrders").classList.toggle("btn-active", state.showOrders);
+    if (state.timeline) goToFrame(state.frameIdx, false);
+  });
+
+  $("btnToggleNames").addEventListener("click", () => {
+    state.showNames = !state.showNames;
+    $("btnToggleNames").classList.toggle("btn-active", state.showNames);
+    if (state.timeline) goToFrame(state.frameIdx, false);
+  });
+
+  $("btnZoomFit").addEventListener("click", () => {
+    state.zoomMode = "fit";
+    updateMapScale();
+  });
+  $("btnZoom100").addEventListener("click", () => {
+    state.zoomMode = "manual";
+    state.manualZoom = 1;
+    updateMapScale();
+  });
+  $("btnZoomIn").addEventListener("click", () => {
+    const base = state.zoomMode === "fit" ? state.fitScale : state.manualZoom;
+    state.zoomMode = "manual";
+    state.manualZoom = Math.min(2.4, Math.round((base + 0.15) * 100) / 100);
+    updateMapScale();
+  });
+  $("btnZoomOut").addEventListener("click", () => {
+    const base = state.zoomMode === "fit" ? state.fitScale : state.manualZoom;
+    state.zoomMode = "manual";
+    state.manualZoom = Math.max(0.3, Math.round((base - 0.15) * 100) / 100);
+    updateMapScale();
+  });
+
+  $("timelineSlider").addEventListener("input", (e) => {
+    stopPlayback();
+    goToFrame(Number(e.target.value));
+  });
+
+  $("btnFirst").addEventListener("click", () => { stopPlayback(); goToFrame(0); });
+  $("btnLast").addEventListener("click", () => { stopPlayback(); if (state.timeline) goToFrame(state.timeline.frames.length - 1); });
+  $("btnPrevStep").addEventListener("click", () => { stopPlayback(); goToFrame(state.frameIdx - 1); });
+  $("btnNextStep").addEventListener("click", () => { stopPlayback(); goToFrame(state.frameIdx + 1); });
+  $("btnPrevRound").addEventListener("click", () => { stopPlayback(); jumpRound(-1); });
+  $("btnNextRound").addEventListener("click", () => { stopPlayback(); jumpRound(1); });
+  $("btnPlayPause").addEventListener("click", () => {
+    if (state.playing) stopPlayback();
+    else startPlayback();
+  });
+
+  $("speedGroup").querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.speed = Number(btn.getAttribute("data-speed")) || 1;
+      $("speedGroup").querySelectorAll("button").forEach((b) => b.classList.toggle("btn-active", b === btn));
+    });
+  });
+
+  $("btnToggleCards").addEventListener("click", () => {
+    state.cardsOpen = !state.cardsOpen;
+    $("houseCardsDrawer").classList.toggle("open", state.cardsOpen);
+    $("btnToggleCards").classList.toggle("btn-active", state.cardsOpen);
+  });
+
+  $("tabBtnLogs").addEventListener("click", () => switchTab("logs"));
+  $("tabBtnChat").addEventListener("click", () => switchTab("chat"));
+
+  $("logFilterBox").querySelectorAll(".chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.logFilter = btn.getAttribute("data-logfilter") || "all";
+      $("logFilterBox").querySelectorAll(".chip").forEach((x) => x.classList.toggle("active", x === btn));
+      renderLogsList();
+    });
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+    if (tag === "input" || tag === "textarea" || tag === "select") return;
+    if ($("recordModal").classList.contains("open")) return;
+
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (state.playing) stopPlayback();
+      else startPlayback();
+    } else if (e.code === "ArrowLeft") {
+      e.preventDefault();
+      stopPlayback();
+      goToFrame(state.frameIdx - 1);
+    } else if (e.code === "ArrowRight") {
+      e.preventDefault();
+      stopPlayback();
+      goToFrame(state.frameIdx + 1);
+    } else if (e.code === "ArrowUp") {
+      e.preventDefault();
+      stopPlayback();
+      jumpRound(-1);
+    } else if (e.code === "ArrowDown") {
+      e.preventDefault();
+      stopPlayback();
+      jumpRound(1);
+    }
+  });
+
+  // Record RL Match Modal
+  const closeRecordModal = () => $("recordModal").classList.remove("open");
+  $("btnOpenRecordModal").addEventListener("click", () => {
+    $("recStatus").textContent = "";
+    $("btnConfirmRecord").disabled = false;
+    $("recordModal").classList.add("open");
+  });
+  $("btnCloseRecordModal").addEventListener("click", closeRecordModal);
+  $("btnCancelRecord").addEventListener("click", closeRecordModal);
+
+  $("btnConfirmRecord").addEventListener("click", async () => {
+    const mode = $("recMode").value;
+    const games = Math.max(1, Math.min(10, Number($("recGames").value) || 1));
+    const deterministic = $("recDeterministic").checked;
+    const btn = $("btnConfirmRecord");
+    const status = $("recStatus");
+
+    btn.disabled = true;
+    status.style.color = "var(--gold-bright)";
+    status.textContent = "⏳ 正在调用 RL 推理引擎推演并保存完整战报，请稍候...";
+
+    try {
+      const resp = await fetch("/api/record", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode, games, deterministic })
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || `HTTP ${resp.status}`);
+      }
+      const prevIds = new Set(state.matches.map((m) => m.id));
+      state.matches = data.matches || [];
+      renderMatchList();
+      const newlyAdded = state.matches.find((m) => !prevIds.has(m.id)) || state.matches.find((m) => m.source === "rl");
+      closeRecordModal();
+      if (newlyAdded) {
+        await selectMatch(newlyAdded.id);
+      }
+    } catch (err) {
+      status.style.color = "var(--red)";
+      status.textContent = `❌ 录制失败：${err.message}`;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Keep map fitted to viewport on resize
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(() => updateMapScale()).observe($("mapViewport"));
+  } else {
+    window.addEventListener("resize", updateMapScale);
+  }
+
+  // Initial load
+  loadMatches();
+})();
+</script>
+</body>
+</html>
