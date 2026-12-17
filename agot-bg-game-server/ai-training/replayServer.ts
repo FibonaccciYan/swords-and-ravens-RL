@@ -18,18 +18,42 @@ import GameReplayManager from "../src/client/game-replay/GameReplayManager";
 import EntireGameSnapshot from "../src/client/game-replay/EntireGameSnapshot";
 import allKnownHouseCards from "../src/client/utils/houseCardHelper";
 
-const HOST = "127.0.0.1";
+const HOST = process.env.REPLAY_HOST || "127.0.0.1";
 const PORT = Number(process.env.REPLAY_PORT || 5080);
 
 const AI_TRAINING_DIR = __dirname;
 const SERVER_ROOT = path.resolve(AI_TRAINING_DIR, "..");
-const REPLAYS_DIR = path.join(AI_TRAINING_DIR, "replays");
+const REPLAYS_DIR = process.env.REPLAY_DIR
+  ? path.resolve(process.env.REPLAY_DIR)
+  : path.join(AI_TRAINING_DIR, "replays");
 const ARCHIVES_DIR = path.resolve(SERVER_ROOT, "../../match-archives");
 const LIVE_SAVE_PATH = path.join(SERVER_ROOT, "src/server/website-client/local-entire-game.json");
 const PUBLIC_IMAGES_DIR = path.join(SERVER_ROOT, "public/images");
 const UI_INDEX_PATH = path.join(AI_TRAINING_DIR, "replay-ui/index.html");
-const PYTHON_EXE = process.env.AGOT_PYTHON_EXE || "D:\\miniconda3\\envs\\agot-rl\\python.exe";
+const PYTHON_EXE =
+  process.env.AGOT_PYTHON_EXE ||
+  (process.platform === "win32" ? "D:\\miniconda3\\envs\\agot-rl\\python.exe" : "python");
 const RECORD_SCRIPT_PATH = path.join(AI_TRAINING_DIR, "python/record_matches.py");
+
+function resolveDefaultRecordCheckpoint(): string | null {
+  if (process.env.REPLAY_RECORD_CKPT) {
+    return process.env.REPLAY_RECORD_CKPT;
+  }
+  const candidates = [
+    "ai-training/checkpoints/3p_4070ti_v6/champion.pt",
+    "ai-training/checkpoints/3p_4070ti_v5/champion.pt",
+    "ai-training/checkpoints/3p_4070ti_v5/best.pt",
+    "ai-training/checkpoints/3p_4070ti_v4/best.pt",
+    "ai-training/checkpoints/3p_4070ti_v3/latest.pt",
+    "ai-training/checkpoints/3p_4070ti_v2/latest.pt"
+  ];
+  for (const rel of candidates) {
+    if (fs.existsSync(path.join(SERVER_ROOT, rel))) {
+      return rel;
+    }
+  }
+  return null;
+}
 
 export type MatchSource = "rl" | "archive" | "live";
 
@@ -1602,8 +1626,11 @@ async function handleRecordRequest(req: http.IncomingMessage, res: http.ServerRe
   }
 
   const mode = typeof payload.mode === "string" ? payload.mode : "vs_heuristic";
-  if (!["vs_heuristic", "mirror", "vs_random"].includes(mode)) {
-    sendJson(res, 400, { ok: false, error: `Invalid mode '${mode}'. Expected vs_heuristic | mirror | vs_random.` });
+  if (!["vs_heuristic", "vs_macro", "mirror", "vs_random"].includes(mode)) {
+    sendJson(res, 400, {
+      ok: false,
+      error: `Invalid mode '${mode}'. Expected vs_heuristic | vs_macro | mirror | vs_random.`
+    });
     return;
   }
 
@@ -1627,6 +1654,10 @@ async function handleRecordRequest(req: http.IncomingMessage, res: http.ServerRe
     String(games),
     "--json"
   ];
+  const defaultCkpt = resolveDefaultRecordCheckpoint();
+  if (defaultCkpt) {
+    args.push("--checkpoint", defaultCkpt);
+  }
   if (deterministic) {
     args.push("--deterministic");
   }
